@@ -20,7 +20,7 @@
 
 | # | Feature (fork) | Verdict | Upstream implementation now |
 | --- | --- | --- | --- |
-| 1 | FE-001 login landing page + persistent cookie auth | **MIGRATE** | None. Basic auth only: `packages/server/src/auth.ts`, `packages/server/src/middleware/authorization.ts` |
+| 1 | FE-001 login landing page + persistent cookie auth | **SUPERSEDED** | Upstream serves the app shell pre-auth and issues signed `opencode_session_<port>` cookies (30-day TTL) with a client sign-in/pairing flow: `packages/cli/src/services/web-ui.ts`, `packages/server/src/auth.ts`, `packages/server/src/middleware/authorization.ts` |
 | 2 | FE-002 `/file` + `/find/file` 500 guard | **DROP / VERIFY** | `packages/server/src/handlers/fs.ts` now maps `FileSystem.*` errors; old handler deleted |
 | 3 | FE-003 foreground re-sync, stale busy status, SSE watchdog | **ADAPT / VERIFY** | `packages/app/src/runtime/server/*`, session stream/state machines |
 | 4 | FE-004 `@pierre/trees` folder explorer | **SUPERSEDED** | `packages/app/src/workspaces/selection/tree-machine.ts`, `packages/app/src/new-session/workspace/selector.tsx`, `packages/gui-plugins/src/file/list.tsx` |
@@ -37,37 +37,52 @@
 | 15 | FE-021/022 turn progress + Thinking counters | **ADAPT / VERIFY** | `packages/app/src/session/timeline/*`, `settings.timeline.category.thinking` |
 | 16 | FE-023/024 Admin settings (global config writes) | **ADAPT** | New settings tree `packages/app/src/settings/*`; global config write path in core/server |
 | 17 | FE-025 diff-summary collapse | **ADAPT / VERIFY** | `packages/session-ui/*`, `packages/app/src/session/timeline/*` |
-| 18 | FE-026 desktop web-UI autostart | **MIGRATE / ADAPT** | Desktop sidecar exists (`packages/desktop/src/main/service/sidecar-*`) but no web autostart |
+| 18 | FE-026 desktop web-UI autostart | **SUPERSEDED / ADAPT** | Upstream uses server connections + pairing (`/auth/connect/<code>`, `packages/desktop/src/main/service/*`); old `web --autostart` no longer applies |
 | 19 | FE-027 window title agent-tab counter | **ADAPT** | `packages/app/src/shell/tabs/*`; no `document.title` counter upstream |
 | 20 | FE-028/122 commentary panel, narration, TTS, voice picker | **ADAPT / PARTIAL** | Upstream now has a voice assistant: `packages/app/src/voice/*`, `packages/server/src/handlers/voice.ts`, `packages/core/src/voice`, speech protocols in `packages/ai/src/protocols/*-speech.ts` |
 | 21 | FE-030 folder picker create-folder | **SUPERSEDED** | `packages/app/src/new-session/workspace/*`, workspaces selection |
 | 22 | FE-031 restart hold + resume cut-off turn | **SUPERSEDED / ADAPT** | `packages/core/src/session/execution/restart.ts`, `packages/app/src/session/handoff.ts`, `packages/server/src/handlers/persistent-pty-handoff.ts`, `packages/cli/src/commands/handlers/service/restart.ts`, migration `inbox_wake_on_restart` |
 | 23 | Web-server drain + successor handoff | **SUPERSEDED / ADAPT** | Machine drain/restart: `packages/core/src/machine/driver.ts`; `packages/core/src/codemode/handoff-signal.ts` |
-| 24 | Idle web-server restart to reclaim memory | **MIGRATE** | None |
-| 25 | `show_image` tool + screenshot tool + capture skill + image viewer | **MIGRATE** | No `show_image`/`screenshot` tool; upstream has `image-generate`/`video-generate` only (`packages/core/src/tool/plugin/*`) |
+| 24 | Idle web-server restart to reclaim memory | **SUPERSEDED / ADAPT** | Upstream suspends idle workspaces (`packages/core/src/workspace.ts`: `idleThreshold` default 20m, `keepWarm`, `suspendIdle`) — different mechanism; do not restart the server |
+| 25 | Screenshot capture tool + capture skill (image read/process is already upstream) | **MIGRATE (capture only)** | No screenshot tool. Image read/process is upstream: `packages/core/src/tool/plugin/read.ts` attaches images/PDFs, `read-filesystem.ts` detects media, `session/runner/to-llm-message.ts` + `packages/ai` send them as context; timeline renders media. `show_image` is redundant with read-tool media rendering |
 | 26 | Session identity headers (`x-opencode-session`) | **SUPERSEDED** | `packages/core/src/session/model-request.ts` sends `x-opencode-session-id` / `x-opencode-session` |
 | 27 | Context-size alias resolution | **SUPERSEDED / ADAPT** | `packages/core/src/session/model-request.ts`, `packages/core/src/session/usage.ts` |
 | 28 | `UPSTREAM_VERSION` wire hack for Zen gate | **DROP** | Base is already v2.4.5; real User-Agent satisfies the gate (`App.useragent`, `Script.version`) |
 | 29 | Version stamping / `release.ts` / `OPENCODE_VERSION` | **ADAPT** | `packages/script/src/index.ts` (`Script.version` / `Script.channel`); package layout changed |
-| 30 | MarkCode rebrand (READMEs, CLI/TUI art) | **MIGRATE** | Upstream is “opencode”; branding only |
+| 30 | MarkCode rebrand (READMEs, CLI/TUI art) | **ADAPT** | Branding only, but upstream added a Rust TUI (`packages/cli-rs/crates/tui/*`) with parity fixtures plus `packages/tui/src/logo.ts`; all must change together |
 | 31 | Build/deploy scripts (Windows installer, deploy logs, embedded UI) | **ADAPT** | New layout: `packages/cli`, `packages/server`, `packages/app`; `packages/cli/src/services/web-ui.ts` |
 | 32 | Cherry-picked upstream commits (15) | **DROP** | Already in upstream |
 | 33 | Serper search / dismissible notices / host maintenance | **ADAPT / VERIFY** | `packages/core/src/tool/plugin/websearch.ts`; notice/maintenance surfaces may differ |
 | 34 | Home Skills tab | **SUPERSEDED / ADAPT** | `packages/server/src/handlers/skill.ts`, `packages/core/src/plugin/skill.ts`, settings extensions |
 | 35 | Home sessions AJAX pagination | **SUPERSEDED** | `packages/app/src/home/*`, session queries |
 
-## Migrate first (unique value, lowest conflict)
+## Reclassified after upstream review (2026-12-05)
 
-These are the features upstream does **not** have. Port them onto the draft branch in this order:
+Applying the “obey upstream” rule shrank the original MIGRATE list. These fork features now have a changed upstream implementation and should **not** be ported as-is:
 
-1. **FE-001 login + cookie auth** (`f03f8857c2`) — port `loginPageHTML`/`loginSubmit`/`logout` and the `oc_creds` cookie helpers into `packages/server/src/login.ts` + `packages/server/src/middleware/authorization.ts`; wire `/login` + `/logout` into the web UI router in `packages/cli/src/services/web-ui.ts`. Upstream auth remains `packages/server/src/auth.ts`.
-2. **FE-019 RSS feed** (`89f2cf0f05`, `ab47c380d4`) — add the feed route to `packages/server` and the row to `packages/app/src/settings/notifications/notifications.tsx`. Keep the `HttpServerRequest.toURL` origin fix.
-3. **`show_image` + screenshot tools** (`25c352af56`, `7ee8fdb499`, `4071397bd8`, `d48df384e0`, `d562bd78c3`, `5c71ec6e70`, `7825382e38`, `71dff1e9f4`, `6ad905651d`, `71df05d4b1`, `1a351a75fc`) — add tools under `packages/core/src/tool/plugin/` and the image viewer in the timeline; follow upstream's `image-generate`/media conventions.
-4. **Idle web-server restart** (`8a62be2d98`) — add `server.webui.idleRestartSeconds` + `packages/cli/src/cli/web-idle.ts` equivalent on top of upstream's `ServerMaintenance`/machine restart.
-5. **Desktop web-UI autostart** (`a9029ff69e`, `75e5c772a4`) — adapt to `packages/desktop/src/main/service/sidecar-*` (no `webuiAutoStart` upstream).
-6. **Admin settings** (`d78e8f42e4`) — re-implement the global-config rows inside upstream's new `packages/app/src/settings/*` tree; keep “patch only the changed leaf” and “save disposes instances”.
-7. **MarkCode rebrand** (`f0942795d8`, `cbfc738196`, `f2fe4cd00a`) — branding only; do last so it does not fight upstream text.
-8. **Commentary/narration** (`412984d1b8`…`99ae79490c`) — only the unique TTS narration panel + voice picker; **obey upstream's voice assistant** (`packages/app/src/voice/*`, `packages/server/src/handlers/voice.ts`) where they overlap.
+- **FE-001 login/cookie auth → SUPERSEDED** by upstream session cookies + app sign-in/pairing.
+- **`show_image` → SUPERSEDED** by upstream's `read` tool attaching media and the timeline rendering it; image **read/process-as-context already works** upstream.
+- **Idle server restart → SUPERSEDED/ADAPT** by workspace idle suspension (`packages/core/src/workspace.ts`).
+- **Desktop web autostart → SUPERSEDED/ADAPT** by server connections + pairing.
+- **MarkCode rebrand → ADAPT** (must also change the Rust TUI + parity fixtures).
+- **Commentary/narration → ADAPT** (upstream voice assistant).
+
+Only **two** features remain true MIGRATE:
+
+## Migrate (unique; implement on the draft branch)
+
+1. **FE-019 RSS feed** (`89f2cf0f05`, `ab47c380d4`) — add the feed route in `packages/server` and the row in `packages/app/src/settings/notifications/notifications.tsx`; keep the request-Host origin fix. No RSS exists upstream.
+2. **Screenshot capture** (`5c71ec6e70`, `7825382e38`, `71dff1e9f4`, `6ad905651d`, `d562bd78c3`) — port the fork's `packages/core/src/screen-capture/*` service (X11/Windows/macOS/Wayland + detect/storage) and add a screenshot tool plugin under `packages/core/src/tool/plugin/`, rewritten for upstream's plugin API (`ctx.tool.transform` + `Permission.Service`, not the old `Tool.define`/`ctx.ask`). Add the capture-screenshot skill. `show_image` is not needed (read/media rendering covers display).
+
+### Image pipeline verdict
+
+| Capability | Verdict | Where |
+| --- | --- | --- |
+| Read an image file | **already upstream** | `packages/core/src/tool/plugin/read.ts`, `read-filesystem.ts` |
+| Send images/PDFs to the model as context | **already upstream** | `packages/core/src/session/runner/to-llm-message.ts`, `model-request.ts`, `packages/ai` protocols |
+| Render images/PDFs in the timeline | **already upstream** | `packages/session-ui/src/components/file-media-machine.ts`, `packages/app/src/session/timeline/*` |
+| Display an arbitrary image to the user (`show_image`) | **SUPERSEDED** | read-tool media results are rendered; no dedicated tool needed |
+| Capture the screen/window | **MIGRATE** | no upstream equivalent; port `packages/core/src/screen-capture/*` + tool |
 
 ## Cannot migrate as-is (re-implement or drop)
 
@@ -94,8 +109,6 @@ These are the features upstream does **not** have. Port them onto the draft bran
 ## Suggested migration order
 
 1. Branch baseline builds (`bun install`, `bun typecheck`).
-2. Core/server unique features: login → RSS → idle restart → show_image/screenshot.
-3. App unique features: image viewer → Admin settings → commentary/narration (on upstream voice).
-4. Desktop autostart + build/deploy scripts.
-5. Rebrand last.
-6. Per-feature verification: typecheck + targeted tests + live web UI check.
+2. Screenshot capture: copy `packages/core/src/screen-capture/*`, fix imports (`@opencode/util/process`, `@opencode/util/effect/app-node`), add the tool plugin + skill, register it, typecheck.
+3. RSS feed: server route + settings row + i18n.
+4. Optional ADAPT items later (rebrand, admin settings, commentary) — not MIGRATE.
