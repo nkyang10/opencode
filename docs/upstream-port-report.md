@@ -71,6 +71,10 @@ Only **two** features remain true MIGRATE:
 
 ## Migrate (unique; implement on the draft branch)
 
+> **Implemented** in commit `370ff4b55d` (2026-12-05). Touched packages typecheck clean (`bun run typecheck:tsc` in `core`, `schema`, `protocol`, `server`, `cli`, `app`).
+> Screenshot: `packages/core/src/screen-capture/*` (X11/Wayland/Windows/macOS, detect, storage), `packages/core/src/tool/plugin/screenshot.ts`, registered in `plugin/internal.ts`, service nodes in `server/src/routes.ts`, `screenshot` ask permission in `schema/src/agent.ts`, built-in `capture-screenshot` skill with `{{screenshots_dir}}`.
+> RSS: `packages/core/src/rss.ts`, `packages/protocol/src/groups/rss.ts`, `packages/server/src/handlers/rss.ts`, route/auth/web-ui exemptions, app row in `packages/app/src/settings/notifications/notifications.tsx` + English i18n keys.
+
 1. **FE-019 RSS feed** (`89f2cf0f05`, `ab47c380d4`) — add the feed route in `packages/server` and the row in `packages/app/src/settings/notifications/notifications.tsx`; keep the request-Host origin fix. No RSS exists upstream.
 2. **Screenshot capture** (`5c71ec6e70`, `7825382e38`, `71dff1e9f4`, `6ad905651d`, `d562bd78c3`) — port the fork's `packages/core/src/screen-capture/*` service (X11/Windows/macOS/Wayland + detect/storage) and add a screenshot tool plugin under `packages/core/src/tool/plugin/`, rewritten for upstream's plugin API (`ctx.tool.transform` + `Permission.Service`, not the old `Tool.define`/`ctx.ask`). Add the capture-screenshot skill. `show_image` is not needed (read/media rendering covers display).
 
