@@ -135,7 +135,6 @@ const applicationServiceNodes = [
   Rss.node,
   ScreenCapture.node,
   ScreenshotStorage.node,
-  ScreenshotStorage.cleanupNode,
 ] as const
 const applicationServices = LayerNode.group(applicationServiceNodes)
 

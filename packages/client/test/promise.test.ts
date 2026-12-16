@@ -6,6 +6,7 @@ test("exposes every standard HTTP API group", () => {
 
   expect(Object.keys(client)).toEqual([
     "server",
+    "rss",
     "location",
     "agent",
     "plugin",
@@ -39,6 +40,7 @@ test("exposes every standard HTTP API group", () => {
     "usage",
   ])
   expect(Object.keys(client.debug)).toEqual(["heapDump", "location"])
+  expect(Object.keys(client.rss)).toEqual(["url"])
   expect(Object.keys(client.debug.location)).toEqual(["list", "evict"])
   expect(Object.keys(client.message)).toEqual(["list"])
   expect(Object.keys(client.integration)).toEqual(["list", "get", "connect", "oauth", "command", "wellknown"])

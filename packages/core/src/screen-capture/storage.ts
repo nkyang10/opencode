@@ -2,7 +2,7 @@ export * as ScreenshotStorage from "./storage.js"
 
 import path from "path"
 import { randomBytes } from "node:crypto"
-import { Context, Duration, Effect, Layer, Option, Schedule, Schema } from "effect"
+import { Context, Duration, Effect, Layer, Option, Schema } from "effect"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
@@ -104,6 +104,24 @@ const layer = Layer.effect(
           .pipe(Effect.mapError((cause) => new StorageError({ operation: "ensure-dir", cause })))
     })
 
+    const cleanup = Effect.fn("ScreenshotStorage.cleanup")(function* () {
+      const parentEntries = yield* fs.readDirectoryEntries(parent).pipe(Effect.catch(() => Effect.succeed([])))
+      const existing = parentEntries.find((entry) => entry.name === DIRECTORY_NAME)
+      if (existing && existing.type !== "Directory") return
+      const entries = yield* fs.readDirectoryEntries(screenshots).pipe(Effect.catch(() => Effect.succeed([])))
+      const cutoff = Date.now() - Duration.toMillis(RETENTION)
+      for (const entry of entries) {
+        if (entry.type !== "File" || !FILE_PATTERN.test(entry.name)) continue
+        const file = path.join(screenshots, entry.name)
+        const info = yield* fs.stat(file).pipe(Effect.catch(() => Effect.void))
+        const modified = info?.mtime.pipe(
+          Option.map((date) => date.getTime()),
+          Option.getOrElse(() => 0),
+        )
+        if (modified !== undefined && modified < cutoff) yield* fs.remove(file).pipe(Effect.catch(() => Effect.void))
+      }
+    })
+
     const write = Effect.fn("ScreenshotStorage.write")(function* (input: {
       readonly data: Uint8Array
       readonly slug: string
@@ -128,26 +146,9 @@ const layer = Layer.effect(
           Effect.mapError((cause) => new StorageError({ operation: "write", cause })),
           Effect.tapError(() => fs.remove(target).pipe(Effect.catch(() => Effect.void))),
         )
+      yield* cleanup().pipe(Effect.catchCause(() => Effect.void))
 
       return { path: target, name, bytes: input.data.byteLength }
-    })
-
-    const cleanup = Effect.fn("ScreenshotStorage.cleanup")(function* () {
-      const parentEntries = yield* fs.readDirectoryEntries(parent).pipe(Effect.catch(() => Effect.succeed([])))
-      const existing = parentEntries.find((entry) => entry.name === DIRECTORY_NAME)
-      if (existing && existing.type !== "Directory") return
-      const entries = yield* fs.readDirectoryEntries(screenshots).pipe(Effect.catch(() => Effect.succeed([])))
-      const cutoff = Date.now() - Duration.toMillis(RETENTION)
-      for (const entry of entries) {
-        if (entry.type !== "File" || !FILE_PATTERN.test(entry.name)) continue
-        const file = path.join(screenshots, entry.name)
-        const info = yield* fs.stat(file).pipe(Effect.catch(() => Effect.void))
-        const modified = info?.mtime.pipe(
-          Option.map((date) => date.getTime()),
-          Option.getOrElse(() => 0),
-        )
-        if (modified !== undefined && modified < cutoff) yield* fs.remove(file).pipe(Effect.catch(() => Effect.void))
-      }
     })
 
     return Service.of({ write, cleanup })
@@ -155,17 +156,3 @@ const layer = Layer.effect(
 )
 
 export const node = makeGlobalNode({ service: Service, layer, deps: [FSUtil.node, Global.node] })
-
-/** Runs retention scanning once globally rather than once per active Location. */
-export const cleanupLayer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const store = yield* Service
-    yield* store.cleanup().pipe(Effect.repeat(Schedule.spaced(Duration.hours(1))), Effect.forkScoped)
-  }),
-)
-
-export const cleanupNode = makeGlobalNode({
-  name: "screenshot-cleanup",
-  layer: cleanupLayer,
-  deps: [node],
-})
