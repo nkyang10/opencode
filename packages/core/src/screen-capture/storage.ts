@@ -166,6 +166,6 @@ export const cleanupLayer = Layer.effectDiscard(
 
 export const cleanupNode = makeGlobalNode({
   name: "screenshot-cleanup",
-  layer: Layer.merge(layer, cleanupLayer.pipe(Layer.provide(layer))),
-  deps: [FSUtil.node, Global.node],
+  layer: cleanupLayer,
+  deps: [node],
 })

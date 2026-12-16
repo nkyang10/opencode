@@ -58,6 +58,7 @@ export const groupNames = {
   "server.skill": "skill",
   "server.rpc": "rpc",
   "server.event": "event",
+  "server.rss": "rss",
   "server.pty": "pty",
   "server.experimental": "experimental",
   "server.shell": "shell",
@@ -112,6 +113,7 @@ export const promiseOmitEndpoints = new Set([
   "mcp.client",
   "machine.link",
   "generate.textLegacy",
+  "rss.feed",
 ])
 export const effectOmitEndpoints = new Set([
   "fs.read",
@@ -124,4 +126,5 @@ export const effectOmitEndpoints = new Set([
   "mcp.client",
   "machine.link",
   "generate.textLegacy",
+  "rss.feed",
 ])

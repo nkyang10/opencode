@@ -2,21 +2,21 @@
 
 Use this skill when the user wants to see, capture or visually check something. Pick the smallest
 target that answers the request, save the result outside the repository, and show it with the
-`show_image` tool.
+`read` tool.
 
 ## 1. Choose the target
 
 - **Web page** — use a headless browser (the recipes below).
 - **Existing artifact** — for example a Playwright `test-results/` image, a generated chart or a
-  diagram — call `show_image` with its path.
-- **Chart or diagram that does not exist yet** — render it to a PNG first, then call `show_image`.
+  diagram — call `read` with its path.
+- **Chart or diagram that does not exist yet** — render it to a PNG first, then call `read`.
 - **Desktop or application window** — only if the `screenshot` tool is available in this session.
   Run `screenshot` with `action: "list"` first when the target is unknown, the user names an
-  application, or more than one window may match. Use `target: "window"` with a window id, app name,
-  or title substring when the user wants one app; otherwise capture the requested display. The tool
-  saves the PNG and shows it directly, so do not call `show_image` again. If the tool is not
-  available, say that desktop capture is unavailable here and offer the web-page or artifact route
-  instead.
+  application, or more than one window may match. Use `target: "window"` with an exact window id or
+  app name when the user wants one app; a selector matching more than one window returns candidates
+  instead of picking one. The tool saves the PNG and shows it directly, so do not call `read` again.
+  If the tool is not available, say that desktop capture is unavailable here and offer the web-page
+  or artifact route instead.
 
 ## 2. Capture web pages
 

@@ -4,11 +4,14 @@ import type { Context } from "@opencode/plugin/effect/plugin"
 import { ToolFailure } from "@opencode/ai/effect"
 import { Effect } from "effect"
 import { imageDimensions } from "../../image/dimensions.js"
+import { Image } from "../../image.js"
 import { Permission } from "../../permission.js"
 import { ScreenCapture } from "../../screen-capture/index.js"
 import { ScreenCaptureBlank } from "../../screen-capture/blank.js"
 import { ScreenCaptureSchema } from "../../screen-capture/schema.js"
+import { resolveWindow } from "../../screen-capture/select.js"
 import { ScreenshotStorage } from "../../screen-capture/storage.js"
+import { MAX_MEDIA_INGEST_BYTES } from "../read-filesystem.js"
 
 export const name = "screenshot"
 
@@ -31,8 +34,10 @@ export const Plugin = {
   id: "opencode.tool.screenshot",
   effect: Effect.fn("ScreenshotTool.Plugin")(function* (ctx: Context) {
     const capture = yield* ScreenCapture.Service
+    if (!(yield* capture.available())) return
     const storage = yield* ScreenshotStorage.Service
     const permission = yield* Permission.Service
+    const image = yield* Image.Service
     yield* ctx.tool
       .transform((editor) =>
         editor.add({
@@ -44,6 +49,8 @@ export const Plugin = {
           execute: (input, context) =>
             Effect.gen(function* () {
               const selector = input.window?.trim()
+              if (selector !== undefined && selector.length > 512)
+                return yield* new ToolFailure({ message: "window selector must be at most 512 characters." })
               if (input.target === "window" && !selector)
                 return yield* new ToolFailure({
                   message: "window_not_found: target window requires a window id, app name, or title substring.",
@@ -51,21 +58,44 @@ export const Plugin = {
               if (!Number.isInteger(input.delay_ms) || input.delay_ms < 0 || input.delay_ms > 10_000)
                 return yield* new ToolFailure({ message: "delay_ms must be an integer between 0 and 10000." })
 
+              const matched =
+                input.action === "capture" && input.target === "window"
+                  ? yield* capture
+                      .list({ x_display: input.x_display })
+                      .pipe(Effect.map((listed) => resolveWindow(listed.windows, selector ?? "")))
+                  : undefined
+              if (matched !== undefined && !matched.ok)
+                return yield* new ToolFailure({
+                  message: `window_not_found: no unique window matched "${selector}". Candidates: ${matched.candidates.join("; ") || "none"}`,
+                })
+
+              const selected = matched?.ok ? matched.selected : undefined
+              const effective: Input = selected ? { ...input, window: selected.id } : input
+              const resource = permissionResource(effective)
               yield* permission.assert({
                 action: name,
-                resources: [permissionResource(input)],
-                save: ["*"],
+                resources: [resource],
+                save: [resource],
                 metadata: {
                   action: input.action,
                   target: input.target,
                   display: input.display,
-                  window: input.window,
+                  ...(selector === undefined ? {} : { selector }),
+                  ...(selected
+                    ? {
+                        windowId: selected.id,
+                        ...(selected.app ? { windowApp: selected.app } : {}),
+                        ...(selected.pid === undefined ? {} : { windowPid: selected.pid }),
+                        ...(selected.title ? { windowTitle: selected.title } : {}),
+                      }
+                    : {}),
+                  ...(selected === undefined && input.window !== undefined ? { window: input.window } : {}),
                 },
                 ...Permission.invocation(context),
               })
 
-              if (input.action === "list") {
-                const result = yield* capture.list({ x_display: input.x_display })
+              if (effective.action === "list") {
+                const result = yield* capture.list({ x_display: effective.x_display })
                 const metadata = {
                   action: "list" as const,
                   text: result.text,
@@ -81,7 +111,7 @@ export const Plugin = {
                 }
               }
 
-              const result = yield* capture.capture({ ...input, ...(selector ? { window: selector } : {}) })
+              const result = yield* capture.capture(effective)
               if (isLikelyBlank(result.data))
                 return yield* new ToolFailure({
                   message:
@@ -89,18 +119,35 @@ export const Plugin = {
                 })
 
               const saved = yield* storage.write({ data: result.data, slug: screenshotSlug(input) })
-              const parsed = imageDimensions(result.data)
+              const source = {
+                uri: `screenshot:${input.target}`,
+                name: saved.name,
+                content: Buffer.from(result.data).toString("base64"),
+                encoding: "base64" as const,
+                mime: result.mime,
+              }
+              const normalized = yield* image.normalize("screenshot", source).pipe(
+                Effect.catchTag("Image.ResizerUnavailableError", () => Effect.succeed(source)),
+                Effect.catchTag("Image.DecodeError", () => Effect.succeed(source)),
+                Effect.catchTag("Image.SizeError", (error) => Effect.fail(new ToolFailure({ message: error.message }))),
+              )
+              const shownBytes = Buffer.from(normalized.content, "base64")
+              if (shownBytes.byteLength > MAX_MEDIA_INGEST_BYTES)
+                return yield* new ToolFailure({
+                  message: `screenshot is larger than the ${MAX_MEDIA_INGEST_BYTES} byte limit`,
+                })
+              const parsed = imageDimensions(new Uint8Array(shownBytes))
               const shown = {
                 width: parsed?.width ?? result.width,
                 height: parsed?.height ?? result.height,
-                bytes: saved.bytes,
-                mime: result.mime,
+                bytes: shownBytes.byteLength,
+                mime: normalized.mime,
               }
               const metadata = {
                 action: "capture" as const,
                 path: saved.path,
                 name: saved.name,
-                mime: result.mime,
+                mime: shown.mime,
                 target: result.target,
                 ...(result.display === undefined ? {} : { display: result.display }),
                 ...(result.window === undefined ? {} : { window: result.window }),
@@ -108,7 +155,7 @@ export const Plugin = {
                 height: shown.height,
                 bytes: shown.bytes,
                 savedBytes: saved.bytes,
-                ...(shown.width !== result.width || shown.height !== result.height
+                ...(shown.width !== result.width || shown.height !== result.height || shown.bytes !== saved.bytes
                   ? { capturedFrom: { width: result.width, height: result.height, bytes: saved.bytes } }
                   : {}),
                 restored: result.restored,
@@ -120,18 +167,26 @@ export const Plugin = {
                 shown: true as const,
                 truncated: false as const,
               }
-              const base64 = Buffer.from(result.data).toString("base64")
               const text = captureText(saved, result, shown)
+              const extension =
+                normalized.mime === "image/jpeg"
+                  ? ".jpg"
+                  : normalized.mime === "image/webp"
+                    ? ".webp"
+                    : normalized.mime === "image/gif"
+                      ? ".gif"
+                      : ".png"
+              const shownName = saved.name.replace(/\.png$/, extension)
               return {
-                output: {
-                  action: "capture" as const,
-                  text,
-                  content: { base64, mime: result.mime, name: saved.name },
-                  metadata,
-                } satisfies Output,
+                output: { action: "capture" as const, text, metadata } satisfies Output,
                 content: [
                   { type: "text" as const, text },
-                  { type: "file" as const, uri: `data:${result.mime};base64,${base64}`, mime: result.mime, name: saved.name },
+                  {
+                    type: "file" as const,
+                    uri: `data:${shown.mime};base64,${normalized.content}`,
+                    mime: shown.mime,
+                    name: shownName,
+                  },
                 ],
                 metadata,
               }
@@ -145,7 +200,7 @@ export const Plugin = {
 export function permissionResource(input: Input) {
   if (input.action === "list") return "list"
   if (input.target === "window") return `window:${input.window?.trim().toLowerCase() ?? ""}`
-  return "screen"
+  return `screen:${String(input.display)}`
 }
 
 export function screenshotSlug(input: Input) {
@@ -165,7 +220,8 @@ export function captureText(
   shown: { readonly width: number; readonly height: number; readonly bytes: number; readonly mime: string },
 ) {
   const lines = [
-    `Saved and shown to the user: ${saved.path} (${mimeLabel(shown.mime)}, ${shown.width}x${shown.height}, ${humanSize(shown.bytes)}).`,
+    `Saved screenshot: ${saved.path} (${result.width}x${result.height}, ${humanSize(saved.bytes)}).`,
+    `Shown to the user: ${mimeLabel(shown.mime)}, ${shown.width}x${shown.height}, ${humanSize(shown.bytes)}.`,
     result.target === "window"
       ? `Window: ${result.window?.id ?? "unknown"}${result.window?.app ? ` (${result.window.app})` : ""}${
           result.window?.title ? ` "${result.window.title}"` : ""

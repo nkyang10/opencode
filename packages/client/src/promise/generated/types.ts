@@ -13,6 +13,8 @@ export type PairingCode = { code: string; expires_in: number }
 
 export type PairingSession = { token: string }
 
+export type RssUrl = { url: string }
+
 export type AbsolutePath = string
 
 export type ProjectID = string
@@ -3671,6 +3673,8 @@ export type ServerPairOutput = PairingCode
 export type ServerConnectInput = { readonly code: string }
 
 export type ServerConnectOutput = PairingSession
+
+export type RssUrlOutput = RssUrl
 
 export type LocationGetInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 

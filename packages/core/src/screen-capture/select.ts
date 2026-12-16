@@ -47,6 +47,29 @@ export function selectWindow(
   return { ok: true, match: { selected, others: matches.slice(1) } }
 }
 
+export type ResolveResult =
+  | { readonly ok: true; readonly selected: Window }
+  | { readonly ok: false; readonly candidates: string[] }
+
+/** Resolves a selector only when it identifies one window; ambiguity returns candidates instead of picking one. */
+export function resolveWindow(windows: ReadonlyArray<Window>, selector: string): ResolveResult {
+  const wanted = selector.trim()
+  if (!wanted) return { ok: false, candidates: windows.slice(0, MAX_CANDIDATES).map(summarize) }
+  const lower = wanted.toLowerCase()
+  const ids = windows.filter((window) => normalizeId(window.id) === normalizeId(wanted))
+  if (ids.length === 1) return { ok: true, selected: ids[0]! }
+  if (ids.length > 1) return { ok: false, candidates: ids.slice(0, MAX_CANDIDATES).map(summarize) }
+  const apps = windows.filter((window) => window.app?.toLowerCase() === lower)
+  if (apps.length === 1) return { ok: true, selected: apps[0]! }
+  if (apps.length > 1) return { ok: false, candidates: apps.slice(0, MAX_CANDIDATES).map(summarize) }
+  const titles = windows.filter((window) => window.title?.toLowerCase().includes(lower))
+  if (titles.length === 1) return { ok: true, selected: titles[0]! }
+  return {
+    ok: false,
+    candidates: (titles.length > 0 ? titles : windows).slice(0, MAX_CANDIDATES).map(summarize),
+  }
+}
+
 export function orderFrontToBack(windows: ReadonlyArray<Window>, activeID?: string) {
   if (!activeID) return [...windows]
   const active = windows.find((window) => normalizeId(window.id) === normalizeId(activeID))

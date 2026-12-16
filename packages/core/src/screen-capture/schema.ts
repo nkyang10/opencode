@@ -88,13 +88,6 @@ export const Window = Schema.Struct({
 })
 export type Window = typeof Window.Type
 
-export const Content = Schema.Struct({
-  base64: Schema.String,
-  mime: Schema.String,
-  name: Schema.String,
-})
-export type Content = typeof Content.Type
-
 const CaptureWindow = Schema.Struct({
   id: Schema.String,
   app: Schema.optional(Schema.String),
@@ -159,7 +152,6 @@ export const Output = Schema.Union([
   Schema.Struct({
     action: Schema.Literal("capture"),
     text: Schema.String,
-    content: Content,
     metadata: CaptureMetadata,
   }),
   Schema.Struct({

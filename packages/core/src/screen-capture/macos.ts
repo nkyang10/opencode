@@ -2,10 +2,9 @@
 
 export * as ScreenCaptureMacos from "./macos.js"
 
-import { readFile, stat, unlink } from "node:fs/promises"
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { randomUUID } from "node:crypto"
 import { Duration, Effect, Option, Schema } from "effect"
 import { ChildProcess } from "effect/process"
 import { AppProcess, type RunResult } from "@opencode/util/process"
@@ -227,11 +226,14 @@ function captureToFile(
   backend: MacOSBackend,
   args: ReadonlyArray<string>,
 ): Effect.Effect<Uint8Array, CaptureError> {
-  const file = join(tmpdir(), `opencode-screenshot-${randomUUID()}.png`)
   return Effect.acquireUseRelease(
-    Effect.succeed(file),
-    (path) =>
+    Effect.tryPromise({
+      try: () => mkdtemp(join(tmpdir(), "opencode-screenshot-")),
+      catch: (cause) => captureReadError(cause),
+    }),
+    (directory) =>
       Effect.gen(function* () {
+        const path = join(directory, "screenshot.png")
         const result = yield* process
           .run(ChildProcess.make(backend.screencapture, [...args, path], { extendEnv: true }), {
             timeout: COMMAND_TIMEOUT,
@@ -262,10 +264,10 @@ function captureToFile(
           return yield* new CaptureError({ code: "unsupported", reason: "screencapture did not produce a PNG image" })
         return data
       }),
-    (path) =>
+    (directory) =>
       Effect.ignore(
         Effect.tryPromise<void, CaptureError>({
-          try: () => unlink(path),
+          try: () => rm(directory, { recursive: true, force: true }),
           catch: (cause) => captureReadError(cause),
         }),
       ),

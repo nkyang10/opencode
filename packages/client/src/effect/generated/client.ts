@@ -9,6 +9,7 @@ import type {
   ServerPairOutput,
   ServerConnectInput,
   ServerConnectOutput,
+  RssUrlOutput,
   LocationGetInput,
   LocationGetOutput,
   LocationReloadOutput,
@@ -425,6 +426,11 @@ const adaptGroupServer = (raw: RawClient["server.server"]) => ({
   pair: EndpointServerPair(raw),
   connect: EndpointServerConnect(raw),
 })
+
+const EndpointRssUrl = (raw: RawClient["server.rss"]) => () =>
+  preserveEffect<RssUrlOutput>()(raw["rss.url"]({}).pipe(Effect.mapError(mapClientError)))
+
+const adaptGroupRss = (raw: RawClient["server.rss"]) => ({ url: EndpointRssUrl(raw) })
 
 const EndpointLocationGet = (raw: RawClient["server.location"]) => (input?: LocationGetInput) =>
   preserveEffect<LocationGetOutput>()(
@@ -2368,6 +2374,7 @@ const adaptGroupExperimentalConfig = (raw: RawClient["server.config"]) => ({
 const adaptClient = (raw: RawClient) => {
   const client = {
     server: adaptGroupServer(raw["server.server"]),
+    rss: adaptGroupRss(raw["server.rss"]),
     location: adaptGroupLocation(raw["server.location"]),
     agent: adaptGroupAgent(raw["server.agent"]),
     plugin: adaptGroupPlugin(raw["server.plugin"]),

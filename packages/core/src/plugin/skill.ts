@@ -70,7 +70,7 @@ export const Plugin = define({
           name: Skill.Name.make("capture-screenshot"),
           description: CAPTURE_SCREENSHOT_DESCRIPTION,
           path: AbsolutePath.make("skill://capture-screenshot/SKILL.md"),
-          content: CaptureScreenshotContent.replaceAll("{{screenshots_dir}}", screenshots),
+          content: CaptureScreenshotContent.replaceAll("{{screenshots_dir}}", () => screenshots),
         }),
       )
     })

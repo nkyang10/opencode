@@ -3,6 +3,7 @@ import type {
   ServerPairOutput,
   ServerConnectInput,
   ServerConnectOutput,
+  RssUrlOutput,
   LocationGetInput,
   LocationGetOutput,
   LocationReloadOutput,
@@ -557,6 +558,13 @@ export function make(options: ClientOptions) {
             declaredStatuses: [400, 401],
             empty: false,
           },
+          requestOptions,
+        ),
+    },
+    rss: {
+      url: (requestOptions?: RequestOptions) =>
+        request<RssUrlOutput>(
+          { method: "GET", path: `/api/rss/url`, successStatus: 200, declaredStatuses: [400, 401], empty: false },
           requestOptions,
         ),
     },

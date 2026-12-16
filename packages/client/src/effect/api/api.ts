@@ -72,6 +72,13 @@ export interface ServerApi<E = never> {
   readonly connect: ServerConnectOperation<E>
 }
 
+export type RssUrlOutput = { readonly url: string }
+export type RssUrlOperation<E = never> = () => Effect.Effect<RssUrlOutput, E>
+
+export interface RssApi<E = never> {
+  readonly url: RssUrlOperation<E>
+}
+
 export type LocationGetInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 export type LocationGetOutput = Location.PublicInfo
 export type LocationGetOperation<E = never> = (input?: LocationGetInput) => Effect.Effect<LocationGetOutput, E>
@@ -3446,6 +3453,7 @@ export type UsageApi<E = never> = ExperimentalUsageApi<E>
 
 export interface AppApi<E = never> {
   readonly server: ServerApi<E>
+  readonly rss: RssApi<E>
   readonly location: LocationApi<E>
   readonly agent: AgentApi<E>
   readonly plugin: PluginApi<E>

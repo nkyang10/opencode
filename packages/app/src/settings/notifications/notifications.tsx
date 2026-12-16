@@ -9,6 +9,10 @@ import { createCopyFeedback, writeClipboard } from "@opencode/session-ui/copy"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform, type Platform } from "@/runtime/platform/platform"
 import { useSettings } from "@/settings/model"
+import { useSettingsSurface } from "@/settings/surface"
+import { useGlobal } from "@/runtime/server/runtime"
+import { ServerConnection } from "@/runtime/server/registry"
+import { serverRelativeUrl } from "@/runtime/server/api"
 import { showToast } from "@/shell/notifications/toast"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
@@ -119,12 +123,20 @@ const RssSetting: Component = () => {
   const language = useLanguage()
   const platform = usePlatform()
   const dialog = useDialog()
+  const surface = useSettingsSurface()
+  const global = useGlobal()
+  const target = () => {
+    const entry = surface.server()
+    const connection = entry?.connection
+    const base = connection ? ServerConnection.http(connection) : undefined
+    const ctx = entry ? global.serverCtx(entry.key) : undefined
+    return base && ctx ? { base, ctx } : undefined
+  }
   const [rssUrl] = createResource(
-    async () => {
-      const response = await fetch("/api/rss/url", { credentials: "same-origin" })
-      if (!response.ok) return undefined
-      const body = (await response.json()) as { url?: string }
-      return body.url ? `${window.location.origin}${body.url}` : undefined
+    target,
+    async (input) => {
+      const body = await input.ctx.sdk.api.rss.url()
+      return body.url ? serverRelativeUrl(input.base, body.url) : undefined
     },
     { initialValue: undefined },
   )
