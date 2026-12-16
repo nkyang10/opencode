@@ -116,3 +116,15 @@ Only **two** features remain true MIGRATE:
 2. Screenshot capture: copy `packages/core/src/screen-capture/*`, fix imports (`@opencode/util/process`, `@opencode/util/effect/app-node`), add the tool plugin + skill, register it, typecheck.
 3. RSS feed: server route + settings row + i18n.
 4. Optional ADAPT items later (rebrand, admin settings, commentary) — not MIGRATE.
+
+## Review hardening (2026-12-16)
+
+Follow-up after a security/correctness review of the port:
+
+- **Screenshot**: resolve the target window before asking permission; ambiguous selectors return candidates instead of picking the first match; permission resource/metadata include the resolved window; `save` is scoped to that resource; screen resource includes the display. Raw captures are normalized via `Image` (bounded) and tool output no longer duplicates base64; the tool registers only when a backend is available.
+- **Skill**: `capture-screenshot` now points to `read` (no `show_image` tool on this branch) and documents candidate-returning window selection.
+- **RSS**: feed items store `sessionID`; links are built from request origin + `/server/<base64(origin)>/session/<id>` (no base64url project-directory leak, matches upstream routes). Feed token is HMAC-derived from the server password (rotates/revokes when the password changes; same across processes) or a persisted CSPRNG token for an open server. KV-authoritative token/feed reads, lock around appends/token updates, constant-time token comparison. XML-invalid control chars are stripped and `x-content-type-options: nosniff` is set.
+- **App**: RSS row resolves the selected settings server via `useSettingsSurface`/`useGlobal`, calls `sdk.api.rss.url()` and builds the URL with `serverRelativeUrl` (multi-server, auth, base-path safe).
+- **Codegen**: `rss.feed` omitted from generated clients; `server.rss` mapped to `rss`; client regenerated with `bun run generate`.
+- **Misc**: macOS capture uses a private `mkdtemp` directory; LayerNode service/cleanup declarations corrected; skill placeholder replacement uses a function replacer.
+- **Verified**: `typecheck:tsc` clean for core, schema, protocol, client, server, cli, app; `bun test` plugin/skill (44 passed) and server auth/process (8 passed); client generation idempotent.
