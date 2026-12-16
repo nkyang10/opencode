@@ -28,6 +28,8 @@ import { ConfigReferencePlugin } from "../config/plugin/reference.js"
 import { ConfigSessionSearchPlugin } from "../config/plugin/session-search.js"
 import { ConfigSkillPlugin } from "../config/plugin/skill.js"
 import { VideoGeneration } from "../video-generation.js"
+import { ScreenCapture } from "../screen-capture/index.js"
+import { ScreenshotStorage } from "../screen-capture/storage.js"
 import { Worktree } from "../worktree.js"
 import { WorktreeStrategies } from "../worktree/strategies.js"
 import { Bus } from "../bus.js"
@@ -77,6 +79,7 @@ import { EditTool } from "../tool/plugin/edit.js"
 import { GlobTool } from "../tool/plugin/glob.js"
 import { GrepTool } from "../tool/plugin/grep.js"
 import { ImageGenerateTool } from "../tool/plugin/image-generate.js"
+import { ScreenshotTool } from "../tool/plugin/screenshot.js"
 import { VideoGenerateTool } from "../tool/plugin/video-generate.js"
 import { CdTool } from "../tool/plugin/cd.js"
 import { MachineTools } from "../tool/plugin/machine.js"
@@ -191,6 +194,8 @@ const nodes = [
   Watcher.node,
   WellKnown.node,
   VideoGeneration.node,
+  ScreenCapture.node,
+  ScreenshotStorage.node,
   Worktree.node,
   WorktreeStrategies.node,
 ] as const
@@ -228,6 +233,7 @@ const pre = [
   GlobTool.Plugin,
   GrepTool.Plugin,
   ImageGenerateTool.Plugin,
+  ScreenshotTool.Plugin,
   VideoGenerateTool.Plugin,
   OpenCodeTools.Plugin,
   McpEventTools.Plugin,

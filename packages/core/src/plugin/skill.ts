@@ -4,19 +4,22 @@ export * as SkillPlugin from "./skill.js"
 
 import { define, type Context } from "@opencode/plugin/effect/plugin"
 import { Document } from "@opencode/schema/config"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import { AbsolutePath } from "../schema.js"
 import { Skill } from "../skill.js"
 import { Config } from "../config.js"
 import { Environment } from "../environment/index.js"
 import { Flag } from "../flag.js"
 import { Global } from "@opencode/util/global"
+import { ScreenshotStorage } from "../screen-capture/storage.js"
 import os from "os"
+import captureScreenshotContent from "./skill/capture-screenshot.md" with { type: "text" }
 import opencodeContent from "./skill/opencode.md" with { type: "text" }
 import reportContent from "./skill/report.md" with { type: "text" }
 import apiContent from "./skill/opencode-api.md" with { type: "text" }
 import { files } from "./skill/opencode/api.js"
 
+export const CaptureScreenshotContent = captureScreenshotContent
 export const OpencodeContent = opencodeContent
 export const ReportContent = reportContent
 
@@ -24,6 +27,8 @@ export const OpencodeDescription =
   "Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app."
 const REPORT_DESCRIPTION =
   "Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI."
+const CAPTURE_SCREENSHOT_DESCRIPTION =
+  "Use when the user wants to see, capture or visually check something: the screen, an application window, a web page or a test artifact."
 
 export const Plugin = define({
   id: "opencode.skill",
@@ -32,6 +37,8 @@ export const Plugin = define({
     const environment = yield* Environment.Service
     // The API section and its files describe `opencode://` fetch, which only a local environment has.
     const api = environment.id === Environment.localID && (yield* Flag.enabled("opencode_api"))
+    const global = Option.getOrUndefined(yield* Effect.serviceOption(Global.Service)) ?? Global.make()
+    const screenshots = ScreenshotStorage.directory(global)
     const skills = yield* Skill.Service
     // Skill.Service rather than ctx.skill, whose editor can't add a skill's files.
     yield* skills.transform((editor) => {
@@ -55,6 +62,15 @@ export const Plugin = define({
           description: REPORT_DESCRIPTION,
           path: AbsolutePath.make("skill://report/SKILL.md"),
           content: reportContent,
+        }),
+      )
+      editor.add(
+        Skill.Info.make({
+          id: Skill.ID.make("capture-screenshot"),
+          name: Skill.Name.make("capture-screenshot"),
+          description: CAPTURE_SCREENSHOT_DESCRIPTION,
+          path: AbsolutePath.make("skill://capture-screenshot/SKILL.md"),
+          content: CaptureScreenshotContent.replaceAll("{{screenshots_dir}}", screenshots),
         }),
       )
     })

@@ -13,6 +13,7 @@ import { hasBrowserTunnelUpgrade } from "@opencode/protocol/groups/experimental/
 import { hasMcpClientTicketURL } from "@opencode/protocol/groups/mcp"
 import { hasMachineFileTicketURL, isMachineLinkUpgrade } from "@opencode/protocol/groups/machine"
 import { isPairingConnectURL } from "@opencode/protocol/groups/server"
+import { isRssFeedURL } from "@opencode/protocol/groups/rss"
 import { Global } from "@opencode/util/global"
 import { Cause, Context, Effect, Exit, Latch, Layer, Option, Ref, Scope } from "effect"
 import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http"
@@ -235,8 +236,11 @@ function dispatch(
           hasPersistentPtyConnectTicketURL(url) ||
           hasMcpClientTicketURL(url))) ||
         ((request.method === "GET" || request.method === "HEAD") && hasMachineFileTicketURL(url)))
+    const publicURL =
+      url !== undefined &&
+      (isPairingConnectURL(url) || (request.method === "GET" && isRssFeedURL(url)))
     if (
-      !(url !== undefined && isPairingConnectURL(url)) &&
+      !publicURL &&
       (!ready ||
         (!ticket &&
           !hasBrowserTunnelUpgrade(request) &&

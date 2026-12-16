@@ -1,8 +1,15 @@
-import { Component } from "solid-js"
+import { Component, createResource } from "solid-js"
+import { Button } from "@opencode/ui/button"
+import { useDialog } from "@opencode/ui/context/dialog"
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
 import { Select } from "@opencode/ui/select"
 import { Switch } from "@opencode/ui/switch"
+import { Textarea } from "@opencode/ui/textarea"
+import { createCopyFeedback, writeClipboard } from "@opencode/session-ui/copy"
 import { useLanguage } from "@/runtime/i18n/language"
+import { usePlatform, type Platform } from "@/runtime/platform/platform"
 import { useSettings } from "@/settings/model"
+import { showToast } from "@/shell/notifications/toast"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
 import {
@@ -11,6 +18,9 @@ import {
   type SoundSettingsController,
 } from "@/settings/general/controllers"
 import "@/settings/settings.css"
+
+const copyText = (platform: Platform, text: string) =>
+  platform.writeClipboardText ? platform.writeClipboardText(text).then(() => true) : writeClipboard(text)
 
 const soundSettings = {
   agent: {
@@ -55,6 +65,95 @@ const SoundSetting: Component<{
         placement="bottom-end"
         gutter={6}
       />
+    </SettingsRow>
+  )
+}
+
+function DialogRss(props: { url: string }) {
+  const language = useLanguage()
+  const platform = usePlatform()
+  const dialog = useDialog()
+  const copy = createCopyFeedback({
+    write: (text) => copyText(platform, text),
+    onError: () =>
+      showToast({ variant: "error", title: language.t("settings.general.notifications.rss.copyFailed") }),
+  })
+
+  return (
+    <Dialog fit>
+      <DialogHeader hideClose>
+        <DialogTitleGroup
+          title={language.t("settings.general.notifications.rss.dialog.title")}
+          description={language.t("settings.general.notifications.rss.dialog.description")}
+        />
+      </DialogHeader>
+      <DialogBody class="px-4 pb-2">
+        <Textarea
+          class="!w-full self-stretch"
+          value={props.url}
+          readOnly
+          rows={3}
+          autofocus
+          spellcheck={false}
+          aria-label={language.t("settings.general.notifications.rss.title")}
+          onFocus={(event) => event.currentTarget.select()}
+        />
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="neutral" icon={copy.copied() ? "check" : "copy"} onClick={() => copy.copy(props.url)}>
+          {language.t(
+            copy.copied()
+              ? "settings.general.notifications.rss.copied"
+              : "settings.general.notifications.rss.dialog.copyAll",
+          )}
+        </Button>
+        <Button variant="contrast" onClick={() => dialog.close()}>
+          {language.t("settings.general.notifications.rss.dialog.done")}
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  )
+}
+
+const RssSetting: Component = () => {
+  const language = useLanguage()
+  const platform = usePlatform()
+  const dialog = useDialog()
+  const [rssUrl] = createResource(
+    async () => {
+      const response = await fetch("/api/rss/url", { credentials: "same-origin" })
+      if (!response.ok) return undefined
+      const body = (await response.json()) as { url?: string }
+      return body.url ? `${window.location.origin}${body.url}` : undefined
+    },
+    { initialValue: undefined },
+  )
+  const url = () => (rssUrl.state === "ready" || rssUrl.state === "refreshing" ? rssUrl.latest : undefined)
+  const copy = createCopyFeedback({
+    write: (text) => copyText(platform, text),
+    onError: () =>
+      showToast({ variant: "error", title: language.t("settings.general.notifications.rss.copyFailed") }),
+  })
+
+  const copyAndShow = () => {
+    const value = url()
+    if (!value) return
+    copy.copy(value)
+    void dialog.show(() => <DialogRss url={value} />)
+  }
+
+  return (
+    <SettingsRow
+      title={language.t("settings.general.notifications.rss.title")}
+      description={language.t("settings.general.notifications.rss.description")}
+    >
+      <div data-action="settings-notifications-rss">
+        <Button variant="outline" icon={copy.copied() ? "check" : "copy"} disabled={!url()} onClick={copyAndShow}>
+          {language.t(
+            copy.copied() ? "settings.general.notifications.rss.copied" : "settings.general.notifications.rss.copy",
+          )}
+        </Button>
+      </div>
     </SettingsRow>
   )
 }
@@ -131,6 +230,8 @@ export const SettingsNotifications: Component = () => {
                 />
               </div>
             </SettingsRow>
+
+            <RssSetting />
           </SettingsList>
         </div>
 

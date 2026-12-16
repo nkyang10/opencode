@@ -13,6 +13,7 @@ import {
   MACHINE_LINK_PATH,
 } from "@opencode/protocol/groups/machine"
 import { PAIRING_CONNECT_PATH } from "@opencode/protocol/groups/server"
+import { RSS_FEED_PATH } from "@opencode/protocol/groups/rss"
 import { Effect, Layer, Redacted } from "effect"
 import { Base64 } from "effect/encoding"
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -112,9 +113,11 @@ export const authorizationLayer = Layer.effect(
               route.route.path === PERSISTENT_PTY_CONNECT_PATH ||
               route.route.path === MCP_CLIENT_PATH) &&
             singleSearchParam(params, PTY_CONNECT_TICKET_QUERY) !== undefined) ||
-          route.route.path === PAIRING_CONNECT_PATH
+          route.route.path === PAIRING_CONNECT_PATH ||
+          (route.route.path === RSS_FEED_PATH && request.method === "GET")
         )
           return yield* effect
+        // The RSS feed carries its own random token as the only credential; the handler answers 404 for unknown tokens.
         // A machine's link takes no server password: a worker holding it could call the whole API. Only a WebSocket
         // upgrade to the route Effect selected passes here, and that is safe because the socket carries nothing until
         // the link's own handshake has proved a paired key or a valid join secret, as an SSH port does. Any other

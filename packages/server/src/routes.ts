@@ -47,6 +47,9 @@ import { WellKnown } from "@opencode/core/wellknown"
 import { PushList } from "@opencode/core/push/list"
 import { PushSender } from "@opencode/core/push/sender"
 import { PushWatcher } from "@opencode/core/push/watcher"
+import { Rss } from "@opencode/core/rss"
+import { ScreenCapture } from "@opencode/core/screen-capture/index"
+import { ScreenshotStorage } from "@opencode/core/screen-capture/storage"
 import { Workspace } from "@opencode/core/workspace"
 import { Environments } from "@opencode/core/environments"
 import { WorkspaceConnector } from "@opencode/core/environment/workspace-connector"
@@ -129,6 +132,10 @@ const applicationServiceNodes = [
   PushList.node,
   PushSender.node,
   PushWatcher.node,
+  Rss.node,
+  ScreenCapture.node,
+  ScreenshotStorage.node,
+  ScreenshotStorage.cleanupNode,
 ] as const
 const applicationServices = LayerNode.group(applicationServiceNodes)
 
